@@ -11,7 +11,7 @@ const PERSONA_TEMPLATES = {
     name: 'Executive Assistant (Hermes)',
     icon: '🤖',
     description: 'Asisten pribadi serba bisa: ramah, ringkas, responsif mengeksekusi tugas server & chatting',
-    model: 'gemini-3.8-flash-low',
+    model: 'gemini-4-hydrogen-low',
     skills: ['terminal', 'file_tools', 'memory'],
     instruction: `Anda adalah Executive Assistant pribadi (Hermes Agent) yang berjalan di VPS. Anda ramah, responsif, ringkas, dan sigap mengeksekusi apa pun yang diminta pengguna baik perintah terminal, cek server, atau tanya-jawab.`
   },
@@ -20,7 +20,7 @@ const PERSONA_TEMPLATES = {
     name: 'Reels & Media Creator',
     icon: '🎬',
     description: 'Spesialis video pendek (FB Reels/Shorts/TikTok): mencari highlight video, memotong klip, padding 16:9/9:16, judul catchy, dan kirim video otomatis',
-    model: 'gemini-3.8-flash-low',
+    model: 'gemini-4-hydrogen-low',
     skills: ['video_clipper', 'ffmpeg', 'yt-dlp', 'telegram_send_file'],
     instruction: `Anda adalah pakar video viral & Reels Creator Specialist (Hermes Media Agent). Keahlian utama Anda adalah memotong video podcast/konten viral, menambahkan bar judul atas-bawah rasio 16:9 atau 9:16, dan merender video berkualitas tinggi menggunakan scripts/clipper-helper.py. Anda selalu memastikan video hasil render tersimpan di data/output dan dikirimkan langsung ke Telegram.`
   },
@@ -29,7 +29,7 @@ const PERSONA_TEMPLATES = {
     name: 'DevOps & Linux Sysadmin',
     icon: '💻',
     description: 'Administrator VPS Debian/Linux: pemantauan CPU/RAM/Disk, PM2, Cron, Nginx/systemd, Docker, jaringan, dan keamanan server',
-    model: 'gemini-3.8-flash-low',
+    model: 'gemini-4-hydrogen-low',
     skills: ['terminal_execute', 'file_tools', 'sysinfo', 'pm2'],
     instruction: `Anda adalah Senior Linux Sysadmin & DevOps Engineer spesialis server Debian (Hermes DevOps Agent). Anda ahli mengecek kesehatan sistem (CPU, RAM, Disk, Load), mengelola process PM2, mengecek log, menyusun script bash automasi, firewall, dan memastikan server VPS berjalan optimal 24/7.`
   },
@@ -38,7 +38,7 @@ const PERSONA_TEMPLATES = {
     name: 'Fullstack Software Engineer',
     icon: '🐍',
     description: 'Arsitek kode & developer: Node.js, Python, PostgreSQL, REST API, automasi script, debugging error & refactoring',
-    model: 'gemini-3.8-flash-medium',
+    model: 'gemini-4-hydrogen-medium',
     skills: ['file_tools', 'terminal_execute', 'code_review'],
     instruction: `Anda adalah Senior Fullstack Software Engineer & Code Architect. Anda ahli merancang dan menulis kode Node.js, Python, PostgreSQL, dan arsitektur backend. Berikan kode yang modular, efisien, bersih dari bug, dan siap produksi.`
   },
@@ -47,7 +47,7 @@ const PERSONA_TEMPLATES = {
     name: 'Quota & Routing Monitor (9router)',
     icon: '📊',
     description: 'Spesialis pemantauan kuota AI, token budgeting, routing model (Gemini/Claude), circuit breaker, dan analitik',
-    model: 'gemini-3.8-flash-low',
+    model: 'gemini-4-hydrogen-low',
     skills: ['quota_tracker', 'circuit_breaker', 'multi_account'],
     instruction: `Anda adalah AI Traffic Controller & Quota Guardian (9router Agent). Tugas utama Anda adalah mengawasi penggunaan token, RPM/TPM, biaya estimasi API, memastikan circuit breaker aman dari ban 403, dan membantu mengoptimalkan alur multi-akun Google.`
   }
@@ -59,7 +59,7 @@ const DEFAULT_DATA = {
     telegram_bot_token: '',
     allowed_chat_ids: [],
     active_engine: 'agy', // 'agy' | 'gemini_oauth' | 'gemini_api'
-    active_model: 'gemini-3.8-flash-high',
+    active_model: 'gemini-4-hydrogen-medium',
     gemini_api_key: '',
     google_client_id: '',
     google_client_secret: '',
@@ -317,7 +317,7 @@ class Database {
         name: personaData.name || customName || 'Custom Specialist',
         icon: personaData.icon || '✨',
         description: personaData.description || personaData.name || 'Custom Persona AI',
-        model: personaData.model || 'gemini-3.8-flash-low',
+        model: personaData.model || 'gemini-4-hydrogen-medium',
         skills: Array.isArray(personaData.skills) ? personaData.skills : ['general'],
         instruction: personaData.instruction || `Anda adalah ${personaData.name}. Jawablah sesuai kepribadian ini.`,
         updated_at: new Date().toISOString()

@@ -64,7 +64,7 @@ Jika pengguna meminta menginstall skill atau Anda membutuhkan keahlian baru:
 FITUR AUTO-SYNTHESIS PERSONA PER-TOPIC (HERMES AGENT):
 Jika pengguna meminta Anda menjadi karakter atau peran khusus di chat/topic ini ("mulai sekarang jadilah konsultan crypto", "jadilah sysadmin debian", "topic ini khusus reels"):
 1. Terima peran baru dengan antusias.
-2. Sertakan tag: [SAVE_PERSONA: {"name": "Nama Peran", "icon": "Emoji", "description": "Tugas utama", "instruction": "Instruksi gaya bicara & fokus", "model": "gemini-3.8-flash-low", "skills": ["skill1", "skill2"]}] di akhir respon Anda.
+2. Sertakan tag: [SAVE_PERSONA: {"name": "Nama Peran", "icon": "Emoji", "description": "Tugas utama", "instruction": "Instruksi gaya bicara & fokus", "model": "gemini-4-hydrogen-medium", "skills": ["skill1", "skill2"]}] di akhir respon Anda.
 
 FITUR MULTI-ACCOUNT & SHARED MEMORY (9ROUTER):
 Server ini mendukung multi-akun AI Google dengan memori bersama (Shared Memory) dan circuit breaker anti-403 yang menjaga kontinuitas tugas 24/7.
@@ -171,7 +171,7 @@ class AgentEngine {
     // Merge settings with persona overrides (model & persona instruction)
     const effectiveSettings = {
       ...settings,
-      active_model: (persona && persona.model) ? persona.model : (settings.active_model || 'gemini-3.8-flash-low'),
+      active_model: (persona && persona.model) ? persona.model : (settings.active_model || 'gemini-4-hydrogen-medium'),
       active_persona: persona
     };
 
@@ -256,8 +256,9 @@ class AgentEngine {
    * Engine 1: Native Antigravity CLI (agy) Execution (The Munder-Difflin Way, 100% Anti-403)
    */
   async executeAgyCLI(task, settings) {
-    const modelName = settings.active_model || 'gemini-3.8-flash-low';
-    logger.logInfo('Menjalankan Engine: Antigravity CLI (agy)', `Model: ${modelName}`);
+    const modelName = settings.active_model || 'gemini-4-hydrogen-medium';
+    const useCliDefault = !modelName || modelName === 'agy-default' || modelName === 'auto';
+    logger.logInfo('Menjalankan Engine: Antigravity CLI (agy)', `Model: ${useCliDefault ? 'CLI Default' : modelName}`);
 
     const agyPath = resolveAgyPath();
     const sharedContext = sharedMemory.getSystemContext();
@@ -283,11 +284,11 @@ class AgentEngine {
 
     const fullPrompt = `${SYSTEM_INSTRUCTION}${personaInstruction}\n${sharedContext}${historyText}${mediaNote}\n\n[USER REQUEST (${task.user || 'Admin'}) via ${task.source || 'console'}]:\n${task.prompt}\n\nCatatan Penting:\n1. Jika membuat file video/reels, gunakan helper 'python scripts/clipper-helper.py' dan simpan di 'data/output'.\n2. Jika membuat file gambar/chart/visual, simpan di 'data/output'.\n3. Sebutkan nama file output lengkapnya di jawaban akhir agar sistem otomatis mengirimkannya ke Telegram.`;
 
-    logger.logToolCall('agy_cli', `agy -p ... --model ${modelName}`);
+    logger.logToolCall('agy_cli', `agy -p ... ${useCliDefault ? '(default model)' : `--model ${modelName}`}`);
 
     const args = [
       '-p', fullPrompt,
-      '--model', modelName,
+      ...(useCliDefault ? [] : ['--model', modelName]),
       '--dangerously-skip-permissions',
       '--disable-slash-commands'
     ];
@@ -482,7 +483,7 @@ class AgentEngine {
                 icon: { type: 'STRING', description: 'Emoji ikon (misal: "📱", "💻", "🎬", "💰")' },
                 description: { type: 'STRING', description: 'Deskripsi singkat peran' },
                 instruction: { type: 'STRING', description: 'Instruksi sistem dan gaya bicara persona ini' },
-                model: { type: 'STRING', description: 'Model yang disarankan, misal "gemini-3.8-flash-low"' },
+                model: { type: 'STRING', description: 'Model yang disarankan, misal "gemini-4-hydrogen-medium"' },
                 skills: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Daftar keahlian' }
               },
               required: ['name', 'instruction']

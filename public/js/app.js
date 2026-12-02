@@ -242,7 +242,7 @@ async function loadSettings() {
 
     // Engine
     document.getElementById('cfg-active-engine').value = settings.active_engine || 'agy';
-    document.getElementById('cfg-active-model').value = settings.active_model || 'gemini-3.8-flash-high';
+    document.getElementById('cfg-active-model').value = settings.active_model || 'gemini-4-hydrogen-medium';
     document.getElementById('cfg-google-client-id').value = settings.google_client_id || '';
     document.getElementById('cfg-google-client-secret').value = settings.google_client_secret || '';
     document.getElementById('cfg-gemini-api-key').value = settings.gemini_api_key || '';

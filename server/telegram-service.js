@@ -301,11 +301,48 @@ class TelegramService {
     }
 
     if (text.startsWith('/model')) {
-      const parts = text.split(' ').filter(Boolean);
-      if (parts.length === 1) {
-        await this.sendMessage(chatId, `🎯 *Model Aktif:* \`${settings.active_model}\`\n\nPilihan Model:\n• \`gemini-3.8-flash-low\` (⚡ Super Cepat)\n• \`gemini-3.8-flash-medium\` (⚖️ Seimbang)\n• \`gemini-3.8-flash-high\` (🧠 Deep Thinking)\n• \`claude-sonnet-4-6\`\n• \`claude-opus-4-6-thinking\`\n• \`gpt-oss-120b-medium\`\n\nUntuk mengganti ketik contoh:\n\`/model gemini-3.8-flash-low\``, threadId);
+      const rawArg = text.replace(/^\/model(?:@\S+)?\s*/i, '').trim();
+      if (!rawArg) {
+        await this.sendMessage(
+          chatId,
+          `🎯 *Model Aktif:* \`${settings.active_model}\`\n\n` +
+          `*Pilihan Model (Gemini 4 & Claude 5.5):*\n` +
+          `• \`gemini-4-hydrogen-low\` (⚡ Hydrogen Low - Cepat)\n` +
+          `• \`gemini-4-hydrogen-medium\` (⚖️ Hydrogen Medium - Seimbang)\n` +
+          `• \`gemini-4-hydrogen-high\` (🧠 Hydrogen High - Deep Thinking)\n` +
+          `• \`gemini-4-hydrogen-xhigh\` (🔥 Hydrogen XHigh - Extra Deep)\n` +
+          `• \`gemini-4-carbon\` (💎 Gemini 4 Carbon)\n` +
+          `• \`gemini-4-neon\` (⚡ Gemini 4 Neon)\n` +
+          `• \`claude-sonnet-5-5\` (🎭 Claude Sonnet 5.5)\n` +
+          `• \`claude-opus-5-5\` (🏛️ Claude Opus 5.5)\n` +
+          `• \`agy-default\` (🔄 Ikuti Model Aktif di CLI)\n\n` +
+          `Untuk mengganti ketik contoh:\n\`/model gemini-4-hydrogen-high\` atau \`/model hydrogen xhigh\``,
+          threadId
+        );
       } else {
-        const newModel = parts[1].trim();
+        const modelAliases = {
+          'hydrogen': 'gemini-4-hydrogen-medium',
+          'gemini 4 hydrogen': 'gemini-4-hydrogen-medium',
+          'hydrogen low': 'gemini-4-hydrogen-low',
+          'gemini 4 hydrogen low': 'gemini-4-hydrogen-low',
+          'hydrogen medium': 'gemini-4-hydrogen-medium',
+          'gemini 4 hydrogen medium': 'gemini-4-hydrogen-medium',
+          'hydrogen high': 'gemini-4-hydrogen-high',
+          'gemini 4 hydrogen high': 'gemini-4-hydrogen-high',
+          'hydrogen xhigh': 'gemini-4-hydrogen-xhigh',
+          'gemini 4 hydrogen xhigh': 'gemini-4-hydrogen-xhigh',
+          'carbon': 'gemini-4-carbon',
+          'gemini 4 carbon': 'gemini-4-carbon',
+          'neon': 'gemini-4-neon',
+          'gemini 4 neon': 'gemini-4-neon',
+          'sonnet': 'claude-sonnet-5-5',
+          'claude sonnet 5.5': 'claude-sonnet-5-5',
+          'opus': 'claude-opus-5-5',
+          'claude opus 5.5': 'claude-opus-5-5',
+          'default': 'agy-default'
+        };
+        const normalized = rawArg.toLowerCase().replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
+        const newModel = modelAliases[normalized] || rawArg;
         db.updateSettings({ active_model: newModel });
         logger.logInfo('Model Diubah via Telegram', newModel);
         await this.sendMessage(chatId, `✅ *Model Berhasil Diubah ke:* \`${newModel}\``, threadId);

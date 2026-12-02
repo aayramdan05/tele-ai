@@ -65,7 +65,7 @@ class QuotaTracker {
       model_quotas: {
         gemini: {
           name: 'Gemini Models',
-          submodels: 'gemini-3.8-flash-high, flash-low, pro',
+          submodels: 'gemini-4-hydrogen, gemini-4-carbon, gemini-4-neon',
           weekly: {
             left_pct: geminiWeeklyLeftPct,
             used_pct: 100 - geminiWeeklyLeftPct,
@@ -79,7 +79,7 @@ class QuotaTracker {
         },
         claude_gpt: {
           name: 'Claude and GPT models',
-          submodels: 'claude-sonnet-4-6, claude-opus, gpt-oss-120b',
+          submodels: 'claude-sonnet-5.5, claude-opus-5.5',
           weekly: {
             left_pct: claudeWeeklyLeftPct,
             used_pct: 100 - claudeWeeklyLeftPct,

@@ -141,7 +141,7 @@
               <div class="quota-card-header">
                 <div class="quota-title-box">
                   <h4 class="quota-model-title">Gemini Models</h4>
-                  <p class="quota-model-sub">gemini-3.8-flash-high, flash-low, pro</p>
+                  <p class="quota-model-sub">gemini-4-hydrogen, gemini-4-carbon, gemini-4-neon</p>
                 </div>
                 <!-- Interactive Donut / Pie Chart -->
                 <div class="quota-pie-wrap">
@@ -190,7 +190,7 @@
               <div class="quota-card-header">
                 <div class="quota-title-box">
                   <h4 class="quota-model-title">Claude and GPT models</h4>
-                  <p class="quota-model-sub">claude-sonnet-4-6, claude-opus, gpt-oss-120b</p>
+                  <p class="quota-model-sub">claude-sonnet-5.5, claude-opus-5.5</p>
                 </div>
                 <!-- Interactive Donut / Pie Chart -->
                 <div class="quota-pie-wrap">
@@ -256,7 +256,7 @@
             <div class="engine-info-list">
               <div class="info-row">
                 <span>Model Aktif:</span>
-                <strong id="dash-active-model">gemini-3.8-flash-high</strong>
+                <strong id="dash-active-model">gemini-4-hydrogen-medium</strong>
               </div>
               <div class="info-row">
                 <span>Metode Auth:</span>
@@ -508,11 +508,15 @@
             <div class="form-group">
               <label>Pilihan Model</label>
               <select id="cfg-active-model">
-                <option value="gemini-3.8-flash-high">Gemini 3.8 Flash (High) - Cepat & Cerdas</option>
-                <option value="gemini-3.8-flash-medium">Gemini 3.8 Flash (Medium)</option>
-                <option value="gemini-3.8-flash-low">Gemini 3.8 Flash (Low) - Paling Hemat</option>
-                <option value="claude-sonnet-4-6">Claude Sonnet 4.6 (Thinking)</option>
-                <option value="claude-opus-4-6-thinking">Claude Opus 4.6 (Thinking)</option>
+                <option value="gemini-4-hydrogen-low">Gemini 4 Hydrogen (Low) - Cepat</option>
+                <option value="gemini-4-hydrogen-medium">Gemini 4 Hydrogen (Medium) - Seimbang</option>
+                <option value="gemini-4-hydrogen-high">Gemini 4 Hydrogen (High) - Deep Thinking</option>
+                <option value="gemini-4-hydrogen-xhigh">Gemini 4 Hydrogen (XHigh) - Extra Deep</option>
+                <option value="gemini-4-carbon">Gemini 4 Carbon</option>
+                <option value="gemini-4-neon">Gemini 4 Neon</option>
+                <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+                <option value="claude-opus-5-5">Claude Opus 5.5</option>
+                <option value="agy-default">Antigravity CLI Default (Ikuti Settingan CLI)</option>
                 <option value="gemini-1.5-flash">Gemini 1.5 Flash (Direct API)</option>
               </select>
             </div>
