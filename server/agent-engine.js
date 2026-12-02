@@ -169,9 +169,14 @@ class AgentEngine {
     }
 
     // Merge settings with persona overrides (model & persona instruction)
+    // If global active_model is 'agy-default', honor it unless persona explicitly uses a non-legacy model
+    const rawModel = (settings.active_model === 'agy-default')
+      ? 'agy-default'
+      : ((persona && persona.model) ? persona.model : (settings.active_model || 'gemini-4-hydrogen-medium'));
+
     const effectiveSettings = {
       ...settings,
-      active_model: (persona && persona.model) ? persona.model : (settings.active_model || 'gemini-4-hydrogen-medium'),
+      active_model: rawModel,
       active_persona: persona
     };
 
@@ -256,8 +261,26 @@ class AgentEngine {
    * Engine 1: Native Antigravity CLI (agy) Execution (The Munder-Difflin Way, 100% Anti-403)
    */
   async executeAgyCLI(task, settings) {
-    const modelName = settings.active_model || 'gemini-4-hydrogen-medium';
-    const useCliDefault = !modelName || modelName === 'agy-default' || modelName === 'auto';
+    const rawModelName = settings.active_model || 'gemini-4-hydrogen-medium';
+    const useCliDefault = !rawModelName || rawModelName === 'agy-default' || rawModelName === 'auto';
+
+    // Map slug/legacy model names to exact Antigravity CLI display model names
+    const agyModelMap = {
+      'gemini-4-hydrogen-low': 'Gemini 4 Hydrogen (Low)',
+      'gemini-4-hydrogen-medium': 'Gemini 4 Hydrogen (Medium)',
+      'gemini-4-hydrogen-high': 'Gemini 4 Hydrogen (High)',
+      'gemini-4-hydrogen-xhigh': 'Gemini 4 Hydrogen (XHigh)',
+      'gemini-4-carbon': 'Gemini 4 Carbon',
+      'gemini-4-neon': 'Gemini 4 Neon',
+      'claude-sonnet-5-5': 'Claude Sonnet 5.5',
+      'claude-opus-5-5': 'Claude Opus 5.5',
+      'gemini-3.8-flash-low': 'Gemini 4 Hydrogen (Low)',
+      'gemini-3.8-flash-medium': 'Gemini 4 Hydrogen (Medium)',
+      'gemini-3.8-flash-high': 'Gemini 4 Hydrogen (High)',
+      'claude-sonnet-4-6': 'Claude Sonnet 5.5',
+      'claude-opus-4-6-thinking': 'Claude Opus 5.5'
+    };
+    const modelName = agyModelMap[rawModelName] || rawModelName;
     logger.logInfo('Menjalankan Engine: Antigravity CLI (agy)', `Model: ${useCliDefault ? 'CLI Default' : modelName}`);
 
     const agyPath = resolveAgyPath();

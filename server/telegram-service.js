@@ -344,6 +344,11 @@ class TelegramService {
         const normalized = rawArg.toLowerCase().replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
         const newModel = modelAliases[normalized] || rawArg;
         db.updateSettings({ active_model: newModel });
+        // Also update current topic persona's model if one is active so it doesn't override /model
+        if (threadId && db.getTopicPersona(threadId)) {
+          const existingPersona = db.getTopicPersona(threadId);
+          db.setTopicPersona(threadId, { ...existingPersona, model: newModel });
+        }
         logger.logInfo('Model Diubah via Telegram', newModel);
         await this.sendMessage(chatId, `✅ *Model Berhasil Diubah ke:* \`${newModel}\``, threadId);
       }

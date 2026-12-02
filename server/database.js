@@ -134,6 +134,29 @@ class Database {
         if (!this.data.settings.telegram_bot_token && process.env.TELEGRAM_BOT_TOKEN) {
           this.data.settings.telegram_bot_token = process.env.TELEGRAM_BOT_TOKEN;
         }
+
+        // Auto-migrate legacy Gemini 3.8 / Claude 4.6 model IDs in settings & topic_personas
+        const legacyModelMap = {
+          'gemini-3.8-flash-low': 'gemini-4-hydrogen-low',
+          'gemini-3.8-flash-medium': 'gemini-4-hydrogen-medium',
+          'gemini-3.8-flash-high': 'gemini-4-hydrogen-high',
+          'claude-sonnet-4-6': 'claude-sonnet-5-5',
+          'claude-opus-4-6-thinking': 'claude-opus-5-5',
+          'gemini': 'agy-default'
+        };
+        let migrated = false;
+        if (legacyModelMap[this.data.settings.active_model]) {
+          this.data.settings.active_model = legacyModelMap[this.data.settings.active_model];
+          migrated = true;
+        }
+        for (const tid of Object.keys(this.data.topic_personas)) {
+          const tp = this.data.topic_personas[tid];
+          if (tp && legacyModelMap[tp.model]) {
+            tp.model = legacyModelMap[tp.model];
+            migrated = true;
+          }
+        }
+        if (migrated) this.saveSync();
       } else {
         if (process.env.TELEGRAM_BOT_TOKEN) {
           this.data.settings.telegram_bot_token = process.env.TELEGRAM_BOT_TOKEN;
