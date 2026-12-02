@@ -138,6 +138,47 @@ app.get('/api/auth/google/callback', async (req, res) => {
 });
 
 // 5b. Multi-Account Pool & Shared Memory
+app.get('/api/agy/profiles', (req, res) => {
+  res.json(oauthService.getAgyProfilesStatus());
+});
+
+app.post('/api/agy/profiles', (req, res) => {
+  try {
+    const { name, label } = req.body;
+    const created = oauthService.addAgyProfile(name, label);
+    res.json({ success: true, profile: created, ...oauthService.getAgyProfilesStatus() });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/agy/profiles/:id/activate', (req, res) => {
+  try {
+    const activated = oauthService.switchAgyProfile(req.params.id);
+    res.json({ success: true, profile: activated, ...oauthService.getAgyProfilesStatus() });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/agy/profiles/:id/check', (req, res) => {
+  try {
+    const check = oauthService.checkAgyProfileAuth(req.params.id);
+    res.json({ success: true, check, ...oauthService.getAgyProfilesStatus() });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.delete('/api/agy/profiles/:id', (req, res) => {
+  try {
+    const profiles = oauthService.removeAgyProfile(req.params.id);
+    res.json({ success: true, profiles, ...oauthService.getAgyProfilesStatus() });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/accounts', (req, res) => {
   res.json(oauthService.getAuthStatus().google_accounts_pool);
 });

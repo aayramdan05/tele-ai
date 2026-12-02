@@ -521,42 +521,65 @@
               </select>
             </div>
 
-            <!-- Multi-Account Google OAuth Pool Section -->
-            <div class="oauth-box" id="oauth-box-panel">
+            <!-- Multi-Account Antigravity CLI (agy) Switcher -->
+            <div class="oauth-box" id="agy-profiles-panel" style="margin-bottom: 16px;">
               <div class="card-header" style="margin-bottom: 8px;">
-                <h4>Google OAuth Multi-Account Pool</h4>
-                <span class="card-tag" id="lbl-pool-count">0 / 3 Akun</span>
+                <h4>Multi-Akun Antigravity CLI (agy) — Anti-Ban 403</h4>
+                <span class="card-tag" id="lbl-agy-active-profile">Aktif: default</span>
               </div>
               <p class="helper-text" style="margin-bottom: 12px;">
-                💡 <b>1-Klik Login Otomatis:</b> Tidak perlu repot membuat Client ID sendiri. Cukup klik tombol di bawah untuk menghubungkan akun Google Anda (bisa tambah hingga 3+ akun untuk membagi beban kuota & memori bersama).
+                💡 <b>Ganti Akun Tanpa Logout:</b> Setiap profil menyimpan sesi <code>agy</code> di folder terpisah di VPS. Jika satu akun limit, bisa langsung switch 1-klik di sini, via Telegram (<code>/akun</code>), atau auto-failover otomatis.
               </p>
 
-              <!-- Connected accounts list -->
-              <div class="accounts-list" id="accounts-container">
+              <div class="accounts-list" id="agy-profiles-container">
                 <!-- Injected via JS -->
               </div>
 
-              <div style="margin-top: 14px; display: flex; gap: 8px;">
-                <button class="btn btn-outline" id="btn-connect-google" style="flex: 1;">
-                  ➕ Hubungkan Akun Google Baru
-                </button>
+              <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+                <input type="text" id="inp-new-agy-profile" placeholder="Nama profil baru (misal: akun2)" style="flex: 1; min-width: 140px;">
+                <input type="text" id="inp-new-agy-label" placeholder="Label / email (opsional)" style="flex: 1; min-width: 140px;">
+                <button class="btn btn-outline" id="btn-add-agy-profile">➕ Tambah Akun agy</button>
               </div>
-
-              <!-- Collapsible Custom Credentials -->
-              <details style="margin-top: 14px; font-size: 12px; color: var(--text-dim);">
-                <summary style="cursor: pointer; padding: 4px 0;">⚙️ Gunakan Custom GCP Client ID (Opsional / Mahir)</summary>
-                <div style="margin-top: 8px;">
-                  <div class="form-group">
-                    <label>Google Client ID</label>
-                    <input type="text" id="cfg-google-client-id" placeholder="Biarkan kosong untuk menggunakan bawaan otomatis">
-                  </div>
-                  <div class="form-group">
-                    <label>Google Client Secret</label>
-                    <input type="password" id="cfg-google-client-secret" placeholder="Biarkan kosong untuk menggunakan bawaan otomatis">
-                  </div>
-                </div>
-              </details>
+              <div id="agy-login-hint" style="display: none; margin-top: 10px; padding: 10px 12px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px; font-size: 12px;"></div>
             </div>
+
+            <!-- Multi-Account Google OAuth Pool Section (Opsional) -->
+            <details class="oauth-box" id="oauth-box-panel" style="padding: 12px 16px;">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text-dim);">
+                ⚙️ Google OAuth Multi-Account Pool (Opsional / Fallback) — <span id="lbl-pool-count">0 / 3 Akun</span>
+              </summary>
+              <div style="margin-top: 12px;">
+                <p class="helper-text" style="margin-bottom: 12px;">
+                  💡 <b>1-Klik Login Otomatis:</b> Hanya digunakan jika engine diganti ke <code>gemini_oauth</code>.
+                </p>
+
+                <!-- Connected accounts list -->
+                <div class="accounts-list" id="accounts-container">
+                  <!-- Injected via JS -->
+                </div>
+
+                <div style="margin-top: 14px; display: flex; gap: 8px;">
+                  <button class="btn btn-outline" id="btn-connect-google" style="flex: 1;">
+                    ➕ Hubungkan Akun Google Baru
+                  </button>
+                </div>
+
+                <!-- Collapsible Custom Credentials -->
+                <details style="margin-top: 14px; font-size: 12px; color: var(--text-dim);">
+                  <summary style="cursor: pointer; padding: 4px 0;">⚙️ Gunakan Custom GCP Client ID (Opsional / Mahir)</summary>
+                  <div style="margin-top: 8px;">
+                    <div class="form-group">
+                      <label>Google Client ID</label>
+                      <input type="text" id="cfg-google-client-id" placeholder="Biarkan kosong untuk menggunakan bawaan otomatis">
+                    </div>
+                    <div class="form-group">
+                      <label>Google Client Secret</label>
+                      <input type="password" id="cfg-google-client-secret" placeholder="Biarkan kosong untuk menggunakan bawaan otomatis">
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </details>
 
             <!-- API Key Section -->
             <div class="form-group" style="margin-top: 15px;">

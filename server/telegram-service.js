@@ -156,7 +156,7 @@ class TelegramService {
 
     // Command handling (Hermes Agent & 9router shortcuts)
     if (text === '/start') {
-      await this.sendMessage(chatId, `🤖 *Tele-AI Studio — Multi-Persona Autonomous Agent*\n\nEngine Aktif: *${settings.active_engine}*\nModel Default: \`${settings.active_model}\`\n\n📌 *Daftar Perintah Cepat:*\n• \`/status\` - Cek kondisi server, engine & antrean\n• \`/persona\` - Cek persona agen di topic ini\n• \`/setpersona [key]\` - Set persona per topic (clipper / devops / coder / router)\n• \`/topics\` - Daftar semua persona per topic\n• \`/skills\` - Cek & pasang skills AI agen\n• \`/installskill [nama]\` - Install skill kustom secara instan\n• \`/model [nama]\` - Cek / ubah model AI on-the-fly\n• \`/engine [nama]\` - Ganti engine (agy / gemini_oauth / gemini_api)\n• \`/stats\` - Detail metrik kuota token & biaya\n• \`/reels [tema]\` - Buat FB Reels otomatis (16:9 / 9:16)\n• \`/reset\` - Reset status Circuit Breaker\n• \`/help\` - Panduan lengkap\n\nKirim perintah apa saja, AI Agent akan mengeksekusinya di VPS.`, threadId);
+      await this.sendMessage(chatId, `🤖 *Tele-AI Studio — Multi-Persona Autonomous Agent*\n\nEngine Aktif: *${settings.active_engine}*\nAkun agy Aktif: \`${settings.active_agy_profile || 'default'}\`\nModel Default: \`${settings.active_model}\`\n\n📌 *Daftar Perintah Cepat:*\n• \`/status\` - Cek kondisi server, engine & antrean\n• \`/akun\` - Kelola & ganti akun multi-profile \`agy\`\n• \`/persona\` - Cek persona agen di topic ini\n• \`/setpersona [key]\` - Set persona per topic (clipper / devops / coder / router)\n• \`/topics\` - Daftar semua persona per topic\n• \`/skills\` - Cek & pasang skills AI agen\n• \`/installskill [nama]\` - Install skill kustom secara instan\n• \`/model [nama]\` - Cek / ubah model AI on-the-fly\n• \`/engine [nama]\` - Ganti engine (agy / gemini_oauth / gemini_api)\n• \`/stats\` - Detail metrik kuota token & biaya\n• \`/reels [tema]\` - Buat FB Reels otomatis (16:9 / 9:16)\n• \`/reset\` - Reset status Circuit Breaker\n• \`/help\` - Panduan lengkap\n\nKirim perintah apa saja, AI Agent akan mengeksekusinya di VPS.`, threadId);
       return;
     }
 
@@ -284,7 +284,58 @@ class TelegramService {
       const gQ = mq.gemini ? `\n• Quota Gemini (5h / Wk): \`${mq.gemini.five_hour.left_pct}% left\` / \`${mq.gemini.weekly.left_pct}% left\`` : '';
       const cQ = mq.claude_gpt ? `\n• Quota Claude/GPT (5h / Wk): \`${mq.claude_gpt.five_hour.left_pct}% left\` / \`${mq.claude_gpt.weekly.left_pct}% left\`` : '';
 
-      await this.sendMessage(chatId, `📊 *Status Sistem:*\n• Engine: \`${settings.active_engine}\`\n• Model: \`${settings.active_model}\`${gQ}${cQ}\n• Breaker: *${stats.breaker.status.toUpperCase()}* (${stats.breaker.consecutiveErrors} error)\n• Antrean: \`${qStatus.queueLength}\` antre (${qStatus.isProcessing ? 'Sedang Memproses' : 'Idle'})\n• Total Requests: \`${stats.metrics.total_requests}\`\n• Token Hari Ini: \`${stats.metrics.today_tokens.toLocaleString()}\``, threadId);
+      await this.sendMessage(chatId, `📊 *Status Sistem:*\n• Engine: \`${settings.active_engine}\` (Akun: \`${settings.active_agy_profile || 'default'}\`)\n• Model: \`${settings.active_model}\`${gQ}${cQ}\n• Breaker: *${stats.breaker.status.toUpperCase()}* (${stats.breaker.consecutiveErrors} error)\n• Antrean: \`${qStatus.queueLength}\` antre (${qStatus.isProcessing ? 'Sedang Memproses' : 'Idle'})\n• Total Requests: \`${stats.metrics.total_requests}\`\n• Token Hari Ini: \`${stats.metrics.today_tokens.toLocaleString()}\``, threadId);
+      return;
+    }
+
+    if (text.startsWith('/akun') || text.startsWith('/account')) {
+      const oauthService = require('./oauth-service');
+      const rawArg = text.replace(/^\/(?:akun|account)(?:@\S+)?\s*/i, '').trim();
+
+      if (!rawArg) {
+        const status = oauthService.getAgyProfilesStatus();
+        let msgText = `👤 *Multi-Akun Antigravity CLI (agy)*\nAkun Aktif: \`${status.active_profile}\`\n\n*Daftar Profil Akun:*\n`;
+        status.profiles.forEach(p => {
+          const activeTag = p.isActive ? '✅ *AKTIF*' : (p.status === 'cooldown' ? `⏳ Cooldown (${p.cooldownRemainingSec}s)` : '⚪ Siap');
+          const authTag = p.authenticated ? '🔓 Login OK' : '🔒 Belum Login';
+          msgText += `• \`${p.id}\` (${p.label}) — ${activeTag} | ${authTag}\n`;
+        });
+        msgText += `\n📌 *Cara Pakai:*\n• Ganti akun: \`/akun nama_profil\`\n• Tambah profil baru: \`/akun add akun2\`\n• Cek status login: \`/akun check akun2\``;
+        await this.sendMessage(chatId, msgText, threadId);
+        return;
+      }
+
+      const parts = rawArg.split(/\s+/);
+      const subCmd = parts[0].toLowerCase();
+
+      if (subCmd === 'add' && parts[1]) {
+        try {
+          const profileName = parts[1];
+          const label = parts.slice(2).join(' ');
+          const created = oauthService.addAgyProfile(profileName, label);
+          await this.sendMessage(
+            chatId,
+            `✅ *Profil \`${created.id}\` Berhasil Dibuat!*\n\nUntuk login akun Google baru ke profil ini, jalankan 1x di terminal VPS:\n\`\`\`bash\n${created.loginCommand}\n\`\`\`\nSetelah login di CLI, ketik \`/akun check ${created.id}\` atau \`/akun ${created.id}\` untuk mengaktifkannya.`,
+            threadId
+          );
+        } catch (err) {
+          await this.sendMessage(chatId, `❌ ${err.message}`, threadId);
+        }
+        return;
+      }
+
+      if (subCmd === 'check' && parts[1]) {
+        const check = oauthService.checkAgyProfileAuth(parts[1]);
+        await this.sendMessage(chatId, `${check.authenticated ? '✅' : '⚠️'} *Status Login \`${check.id}\`:*\n${check.details}`, threadId);
+        return;
+      }
+
+      try {
+        const switched = oauthService.switchAgyProfile(parts[0]);
+        await this.sendMessage(chatId, `✅ *Akun agy Berhasil Diganti ke:* \`${switched.id}\` (${switched.label})`, threadId);
+      } catch (err) {
+        await this.sendMessage(chatId, `❌ ${err.message}\nKetik \`/akun\` untuk melihat daftar profil yang tersedia.`, threadId);
+      }
       return;
     }
 

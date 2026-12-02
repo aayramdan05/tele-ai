@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTabs();
   loadStatus();
   loadSettings();
+  loadAgyProfiles();
   loadAccountsPool();
   loadSharedMemory();
   loadCronJobs();
@@ -327,6 +328,116 @@ function initSettingsHandlers() {
       alert('Error: ' + e.message);
     }
   });
+  // Add new agy profile
+  const btnAddAgy = document.getElementById('btn-add-agy-profile');
+  if (btnAddAgy) {
+    btnAddAgy.addEventListener('click', async () => {
+      const nameInp = document.getElementById('inp-new-agy-profile');
+      const labelInp = document.getElementById('inp-new-agy-label');
+      const name = nameInp.value.trim();
+      const label = labelInp.value.trim();
+      if (!name) return alert('Masukkan nama profil baru (misal: akun2).');
+
+      const res = await API.post('/api/agy/profiles', { name, label });
+      if (res.success) {
+        nameInp.value = '';
+        labelInp.value = '';
+        const hintEl = document.getElementById('agy-login-hint');
+        if (hintEl && res.profile) {
+          hintEl.style.display = 'block';
+          hintEl.innerHTML = `✅ Profil <b>${escapeHtml(res.profile.id)}</b> dibuat! Jalankan 1x perintah berikut di terminal VPS untuk login:<br><code style="display:inline-block;margin-top:6px;padding:4px 8px;background:#0f172a;border-radius:4px;user-select:all;">${escapeHtml(res.profile.loginCommand)}</code><br><small style="color:var(--text-dim);">Setelah selesai login di terminal, klik tombol <b>Cek Login</b> lalu <b>Aktifkan</b>.</small>`;
+        }
+        loadAgyProfiles();
+      } else {
+        alert('❌ ' + (res.error || 'Gagal menambah profil'));
+      }
+    });
+  }
+}
+
+// AGY MULTI-PROFILE MANAGEMENT
+async function loadAgyProfiles() {
+  try {
+    const data = await API.get('/api/agy/profiles');
+    const container = document.getElementById('agy-profiles-container');
+    const lblActive = document.getElementById('lbl-agy-active-profile');
+    if (!container) return;
+
+    if (lblActive) {
+      lblActive.textContent = `Aktif: ${data.active_profile || 'default'}`;
+    }
+
+    container.innerHTML = '';
+    const profiles = data.profiles || [];
+    profiles.forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'info-row';
+      div.style.alignItems = 'center';
+      div.style.gap = '10px';
+      div.style.flexWrap = 'wrap';
+
+      const activeBadge = p.isActive
+        ? '<span style="color: #34d399; font-weight: 700; font-size: 11px;">● SEDANG AKTIF</span>'
+        : (p.status === 'cooldown'
+          ? `<span style="color: #f87171; font-weight: 600; font-size: 11px;">● LIMIT/COOLDOWN (${p.cooldownRemainingSec}s)</span>`
+          : '<span style="color: #94a3b8; font-weight: 600; font-size: 11px;">● SIAP</span>');
+
+      const authBadge = p.authenticated
+        ? '<span style="color: #38bdf8; font-size: 11px;">🔓 Login OK</span>'
+        : '<span style="color: #fbbf24; font-size: 11px;">🔒 Belum Login</span>';
+
+      div.innerHTML = `
+        <div style="display: flex; flex-direction: column; flex: 1; min-width: 180px;">
+          <strong style="font-size: 13px;">${escapeHtml(p.id)} <span style="font-weight:400;color:var(--text-dim);">(${escapeHtml(p.label)})</span></strong>
+          <small style="color: var(--text-dim);">${activeBadge} | ${authBadge}</small>
+          ${!p.authenticated ? `<small style="color: var(--text-dim); margin-top: 3px;">Login VPS: <code style="user-select:all;">${escapeHtml(p.loginCommand)}</code></small>` : ''}
+        </div>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          ${!p.isActive ? `<button class="btn btn-sm btn-primary btn-activate-agy" data-id="${escapeHtml(p.id)}">⚡ Aktifkan</button>` : ''}
+          <button class="btn btn-sm btn-secondary btn-check-agy" data-id="${escapeHtml(p.id)}">🔍 Cek Login</button>
+          ${p.id !== 'default' ? `<button class="btn btn-sm btn-secondary btn-del-agy" data-id="${escapeHtml(p.id)}" style="color: #f87171;">Hapus</button>` : ''}
+        </div>
+      `;
+      container.appendChild(div);
+    });
+
+    container.querySelectorAll('.btn-activate-agy').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        const res = await API.post(`/api/agy/profiles/${encodeURIComponent(id)}/activate`, {});
+        if (res.success) loadAgyProfiles();
+        else alert('❌ ' + (res.error || 'Gagal mengaktifkan profil'));
+      });
+    });
+
+    container.querySelectorAll('.btn-check-agy').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        btn.textContent = '⏳ Mengecek...';
+        btn.disabled = true;
+        try {
+          const res = await API.post(`/api/agy/profiles/${encodeURIComponent(id)}/check`, {});
+          if (res.check) {
+            alert(`${res.check.authenticated ? '✅' : '⚠️'} ${id}: ${res.check.details}`);
+          }
+          loadAgyProfiles();
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    container.querySelectorAll('.btn-del-agy').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        if (!confirm(`Hapus profil agy '${id}'?`)) return;
+        await API.delete(`/api/agy/profiles/${encodeURIComponent(id)}`);
+        loadAgyProfiles();
+      });
+    });
+  } catch (err) {
+    console.error('Error loadAgyProfiles:', err);
+  }
 }
 
 // MULTI-ACCOUNT POOL MANAGEMENT

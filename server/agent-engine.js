@@ -260,9 +260,18 @@ class AgentEngine {
   /**
    * Engine 1: Native Antigravity CLI (agy) Execution (The Munder-Difflin Way, 100% Anti-403)
    */
-  async executeAgyCLI(task, settings) {
+  async executeAgyCLI(task, settings, triedProfiles = []) {
     const rawModelName = settings.active_model || 'gemini-4-hydrogen-medium';
     const useCliDefault = !rawModelName || rawModelName === 'agy-default' || rawModelName === 'auto';
+
+    // Determine active agy profile (isolated HOME directory per account)
+    const activeProfileId = settings.active_agy_profile || 'default';
+    const profileHome = oauthService.getAgyProfileHomeDir(activeProfileId);
+    const spawnEnv = { ...process.env };
+    if (profileHome) {
+      if (process.platform === 'win32') spawnEnv.USERPROFILE = profileHome;
+      else spawnEnv.HOME = profileHome;
+    }
 
     // Map slug/legacy model names to exact Antigravity CLI display model names
     const agyModelMap = {
@@ -281,7 +290,7 @@ class AgentEngine {
       'claude-opus-4-6-thinking': 'Claude Opus 5.5'
     };
     const modelName = agyModelMap[rawModelName] || rawModelName;
-    logger.logInfo('Menjalankan Engine: Antigravity CLI (agy)', `Model: ${useCliDefault ? 'CLI Default' : modelName}`);
+    logger.logInfo('Menjalankan Engine: Antigravity CLI (agy)', `Akun: ${activeProfileId} | Model: ${useCliDefault ? 'CLI Default' : modelName}`);
 
     const agyPath = resolveAgyPath();
     const sharedContext = sharedMemory.getSystemContext();
@@ -320,44 +329,58 @@ class AgentEngine {
     const isMediaTask = /video|reels|clip|download|render|mp4|podcast/i.test(task.prompt);
     const timeoutMs = isMediaTask ? 900000 : 600000; // 15 minutes for media processing, 10 minutes default for background tasks
 
-    const result = await new Promise((resolve, reject) => {
-      const child = spawn(agyPath, args, {
-        cwd: path.join(__dirname, '..'),
-        env: { ...process.env },
-        stdio: ['ignore', 'pipe', 'pipe'], // Immediately close stdin so CLI does not block on EOF
-        windowsHide: true,
-        timeout: timeoutMs
-      });
+    let result;
+    try {
+      result = await new Promise((resolve, reject) => {
+        const child = spawn(agyPath, args, {
+          cwd: path.join(__dirname, '..'),
+          env: spawnEnv,
+          stdio: ['ignore', 'pipe', 'pipe'], // Immediately close stdin so CLI does not block on EOF
+          windowsHide: true,
+          timeout: timeoutMs
+        });
 
-      let stdout = '';
-      let stderr = '';
+        let stdout = '';
+        let stderr = '';
 
-      child.stdout.on('data', (chunk) => {
-        const text = chunk.toString();
-        stdout += text;
-      });
+        child.stdout.on('data', (chunk) => {
+          const text = chunk.toString();
+          stdout += text;
+        });
 
-      child.stderr.on('data', (chunk) => {
-        stderr += chunk.toString();
-      });
+        child.stderr.on('data', (chunk) => {
+          stderr += chunk.toString();
+        });
 
-      child.on('error', (err) => {
-        reject(new Error(`Gagal menjalankan agy CLI: ${err.message}`));
-      });
+        child.on('error', (err) => {
+          reject(new Error(`Gagal menjalankan agy CLI: ${err.message}`));
+        });
 
-      child.on('close', (code) => {
-        const cleanOut = stdout.trim();
-        const cleanErr = stderr.trim();
-        if (code !== 0 && !cleanOut) {
-          const isInterrupted = cleanErr.includes('interrupted') || cleanErr.includes('waiting for') || cleanErr.includes('idle');
-          if (isInterrupted) {
-            return reject(new Error(`Proses latar belakang di VPS memerlukan waktu pemrosesan lebih lama (melebihi batas timeout 10-15 menit) atau terhenti. Silakan periksa kembali atau gunakan instruksi yang lebih spesifik.`));
+        child.on('close', (code) => {
+          const cleanOut = stdout.trim();
+          const cleanErr = stderr.trim();
+          if (code !== 0 && !cleanOut) {
+            const isInterrupted = cleanErr.includes('interrupted') || cleanErr.includes('waiting for') || cleanErr.includes('idle');
+            if (isInterrupted) {
+              return reject(new Error(`Proses latar belakang di VPS memerlukan waktu pemrosesan lebih lama (melebihi batas timeout 10-15 menit) atau terhenti. Silakan periksa kembali atau gunakan instruksi yang lebih spesifik.`));
+            }
+            return reject(new Error(`agy CLI keluar dengan exit code ${code}: ${cleanErr || 'Unknown error'}`));
           }
-          return reject(new Error(`agy CLI keluar dengan exit code ${code}: ${cleanErr || 'Unknown error'}`));
-        }
-        resolve(cleanOut || cleanErr || 'Tugas selesai diproses.');
+          resolve(cleanOut || cleanErr || 'Tugas selesai diproses.');
+        });
       });
-    });
+    } catch (agyErr) {
+      const isQuotaOrLimit = /(?:quota|limit|429|rate.?limit|resource_exhausted|exhausted|too many requests|capacity)/i.test(agyErr.message);
+      if (isQuotaOrLimit) {
+        const updatedTried = [...triedProfiles, activeProfileId];
+        const nextProfile = oauthService.cooldownAgyProfile(activeProfileId, 600);
+        if (nextProfile && !updatedTried.includes(nextProfile.id)) {
+          logger.logInfo('Auto-Failover Akun agy', `Profil '${activeProfileId}' limit -> mencoba '${nextProfile.id}'...`);
+          return await this.executeAgyCLI(task, { ...settings, active_agy_profile: nextProfile.id }, updatedTried);
+        }
+      }
+      throw agyErr;
+    }
 
     logger.logResponse(result);
 

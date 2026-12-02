@@ -60,6 +60,10 @@ const DEFAULT_DATA = {
     allowed_chat_ids: [],
     active_engine: 'agy', // 'agy' | 'gemini_oauth' | 'gemini_api'
     active_model: 'gemini-4-hydrogen-medium',
+    active_agy_profile: 'default',
+    agy_profiles: [
+      { id: 'default', name: 'default', label: 'Akun Utama (Default)', status: 'healthy', cooldown_until: 0, authenticated: true }
+    ],
     gemini_api_key: '',
     google_client_id: '',
     google_client_secret: '',
@@ -133,6 +137,12 @@ class Database {
         };
         if (!this.data.settings.telegram_bot_token && process.env.TELEGRAM_BOT_TOKEN) {
           this.data.settings.telegram_bot_token = process.env.TELEGRAM_BOT_TOKEN;
+        }
+        if (!Array.isArray(this.data.settings.agy_profiles) || this.data.settings.agy_profiles.length === 0) {
+          this.data.settings.agy_profiles = JSON.parse(JSON.stringify(DEFAULT_DATA.settings.agy_profiles));
+        }
+        if (!this.data.settings.active_agy_profile) {
+          this.data.settings.active_agy_profile = 'default';
         }
 
         // Auto-migrate legacy Gemini 3.8 / Claude 4.6 model IDs in settings & topic_personas

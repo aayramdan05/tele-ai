@@ -1,4 +1,7 @@
 const { execSync } = require('child_process');
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
 const db = require('./database');
 const logger = require('./logger');
 
@@ -280,6 +283,203 @@ class OAuthService {
     return accounts;
   }
 
+  resolveAgyCmd() {
+    let cmd = 'agy';
+    if (process.platform === 'win32') {
+      const candidates = [
+        path.join(process.env.LOCALAPPDATA || 'C:\\Users\\AAY\\AppData\\Local', 'agy', 'bin', 'agy.exe'),
+        path.join(process.env.USERPROFILE || 'C:\\Users\\AAY', '.gemini', 'antigravity', 'bin', 'agy.exe'),
+        'C:\\Users\\AAY\\AppData\\Local\\agy\\bin\\agy.exe'
+      ];
+      for (const c of candidates) {
+        if (fs.existsSync(c)) {
+          cmd = `"${c}"`;
+          break;
+        }
+      }
+    }
+    return cmd;
+  }
+
+  getAgyProfileHomeDir(profileId) {
+    if (!profileId || profileId === 'default') return null;
+    const cleanId = String(profileId).toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    const dir = path.join(os.homedir(), '.agy-profiles', cleanId);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    return dir;
+  }
+
+  getAgyLoginCommand(profileId) {
+    if (!profileId || profileId === 'default') return 'agy';
+    const cleanId = String(profileId).toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    if (process.platform === 'win32') {
+      const dir = path.join(os.homedir(), '.agy-profiles', cleanId);
+      return `set USERPROFILE=${dir} && agy`;
+    }
+    return `HOME=~/.agy-profiles/${cleanId} agy`;
+  }
+
+  getAgyProfilesStatus() {
+    const settings = db.getSettings();
+    const profiles = Array.isArray(settings.agy_profiles) && settings.agy_profiles.length > 0
+      ? settings.agy_profiles
+      : [{ id: 'default', name: 'default', label: 'Akun Utama (Default)', status: 'healthy', cooldown_until: 0, authenticated: true }];
+    const activeId = settings.active_agy_profile || 'default';
+    const now = Date.now();
+
+    return {
+      active_profile: activeId,
+      profiles: profiles.map(p => ({
+        id: p.id,
+        name: p.name,
+        label: p.label || p.name,
+        isActive: p.id === activeId,
+        authenticated: p.authenticated !== false,
+        status: (!p.cooldown_until || p.cooldown_until <= now) ? 'healthy' : 'cooldown',
+        cooldownRemainingSec: Math.max(0, Math.ceil(((p.cooldown_until || 0) - now) / 1000)),
+        loginCommand: this.getAgyLoginCommand(p.id)
+      }))
+    };
+  }
+
+  addAgyProfile(name, label = '') {
+    const cleanId = String(name || '').toLowerCase().trim().replace(/[^a-z0-9_-]/g, '-');
+    if (!cleanId) throw new Error('Nama profil tidak boleh kosong.');
+
+    const settings = db.getSettings();
+    const profiles = Array.isArray(settings.agy_profiles) ? [...settings.agy_profiles] : [
+      { id: 'default', name: 'default', label: 'Akun Utama (Default)', status: 'healthy', cooldown_until: 0, authenticated: true }
+    ];
+
+    if (profiles.some(p => p.id === cleanId)) {
+      throw new Error(`Profil '${cleanId}' sudah ada.`);
+    }
+
+    // Create isolated directory
+    this.getAgyProfileHomeDir(cleanId);
+
+    const newProfile = {
+      id: cleanId,
+      name: cleanId,
+      label: label ? label.trim() : `Akun ${cleanId}`,
+      status: 'healthy',
+      cooldown_until: 0,
+      authenticated: false,
+      added_at: new Date().toISOString()
+    };
+
+    profiles.push(newProfile);
+    db.updateSettings({ agy_profiles: profiles });
+    logger.logInfo('Profil agy Baru Dibuat', `${cleanId} (${newProfile.label})`);
+
+    return {
+      ...newProfile,
+      loginCommand: this.getAgyLoginCommand(cleanId)
+    };
+  }
+
+  switchAgyProfile(profileId) {
+    const cleanId = String(profileId || '').toLowerCase().trim();
+    const settings = db.getSettings();
+    const profiles = Array.isArray(settings.agy_profiles) ? [...settings.agy_profiles] : [];
+    const target = profiles.find(p => p.id === cleanId);
+    if (!target) {
+      throw new Error(`Profil agy '${profileId}' tidak ditemukan.`);
+    }
+
+    // Reset cooldown when user manually activates it
+    target.cooldown_until = 0;
+    target.status = 'healthy';
+
+    db.updateSettings({
+      active_agy_profile: cleanId,
+      agy_profiles: profiles
+    });
+    logger.logInfo('Akun agy Diganti', `Aktif sekarang: ${cleanId} (${target.label || cleanId})`);
+    return target;
+  }
+
+  checkAgyProfileAuth(profileId) {
+    const cleanId = String(profileId || 'default').toLowerCase().trim();
+    const homeDir = this.getAgyProfileHomeDir(cleanId);
+    const cmd = this.resolveAgyCmd();
+    const spawnEnv = { ...process.env };
+    if (homeDir) {
+      if (process.platform === 'win32') spawnEnv.USERPROFILE = homeDir;
+      else spawnEnv.HOME = homeDir;
+    }
+
+    let authenticated = false;
+    let details = '';
+    try {
+      const output = execSync(`${cmd} models`, { encoding: 'utf8', timeout: 8000, env: spawnEnv });
+      authenticated = /gemini|claude|hydrogen|carbon|neon/i.test(output);
+      details = authenticated ? 'Terautentikasi & Siap Pakai' : 'Belum login (jalankan command login di VPS)';
+    } catch (err) {
+      authenticated = false;
+      details = `Belum login atau error: ${err.message.split('\n')[0]}`;
+    }
+
+    const settings = db.getSettings();
+    const profiles = (settings.agy_profiles || []).map(p => {
+      if (p.id === cleanId) {
+        return { ...p, authenticated };
+      }
+      return p;
+    });
+    db.updateSettings({ agy_profiles: profiles });
+
+    return { id: cleanId, authenticated, details };
+  }
+
+  cooldownAgyProfile(profileId, cooldownSec = 600) {
+    const cleanId = String(profileId || 'default').toLowerCase().trim();
+    const settings = db.getSettings();
+    const now = Date.now();
+    const profiles = (settings.agy_profiles || []).map(p => {
+      if (p.id === cleanId) {
+        return { ...p, status: 'cooldown', cooldown_until: now + (cooldownSec * 1000) };
+      }
+      return p;
+    });
+
+    // Find next healthy & authenticated profile to auto-failover
+    const nextHealthy = profiles.find(p =>
+      p.id !== cleanId &&
+      p.authenticated !== false &&
+      (!p.cooldown_until || p.cooldown_until <= now)
+    );
+
+    const updates = { agy_profiles: profiles };
+    if (nextHealthy) {
+      updates.active_agy_profile = nextHealthy.id;
+      logger.logInfo(`Auto-Switch Akun agy`, `${cleanId} limit -> pindah ke ${nextHealthy.id}`);
+    } else {
+      logger.logInfo(`Akun agy ${cleanId} Limit/Cooldown`, `Tidak ada akun agy cadangan yang tersedia (${cooldownSec}s)`);
+    }
+
+    db.updateSettings(updates);
+    return nextHealthy || null;
+  }
+
+  removeAgyProfile(profileId) {
+    const cleanId = String(profileId || '').toLowerCase().trim();
+    if (cleanId === 'default') {
+      throw new Error('Profil default tidak dapat dihapus.');
+    }
+    const settings = db.getSettings();
+    const profiles = (settings.agy_profiles || []).filter(p => p.id !== cleanId);
+    const updates = { agy_profiles: profiles };
+    if (settings.active_agy_profile === cleanId) {
+      updates.active_agy_profile = 'default';
+    }
+    db.updateSettings(updates);
+    logger.logInfo('Profil agy Dihapus', cleanId);
+    return profiles;
+  }
+
   /**
    * Overall Auth Status Summary
    */
@@ -303,6 +503,7 @@ class OAuthService {
       active_engine: settings.active_engine,
       active_model: settings.active_model,
       agy: agyStatus,
+      agy_profiles: this.getAgyProfilesStatus(),
       google_accounts_pool: {
         total_accounts: accounts.length,
         accounts: formattedAccounts,
