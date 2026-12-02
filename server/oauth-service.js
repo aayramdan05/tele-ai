@@ -37,10 +37,10 @@ class OAuthService {
       const cmd = this.resolveAgyCmd();
       let available = false;
       try {
-        execSync(`${cmd} --version`, { encoding: 'utf8', timeout: 5000 });
+        execSync(`${cmd} --version`, { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'] });
         available = true;
       } catch (verErr) {
-        execSync(`${cmd} --help`, { encoding: 'utf8', timeout: 5000 });
+        execSync(`${cmd} --help`, { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'] });
         available = true;
       }
 
@@ -426,7 +426,7 @@ class OAuthService {
 
     // 1. Try `agy auth status` if supported by installed agy version
     try {
-      const out = execSync(`${cmd} auth status`, { encoding: 'utf8', timeout: 5000, env: spawnEnv });
+      const out = execSync(`${cmd} auth status`, { encoding: 'utf8', timeout: 5000, env: spawnEnv, stdio: ['ignore', 'pipe', 'pipe'] });
       if (out && !/(?:not logged in|unauthenticated|no account|belum login)/i.test(out)) {
         authenticated = true;
         details = 'Terautentikasi & Siap Pakai (agy auth status OK)';
